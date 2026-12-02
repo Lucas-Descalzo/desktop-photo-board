@@ -29,25 +29,12 @@ namespace DesktopPhotoBoard
                 else files.Add(Path.GetFullPath(args[i]));
             }
 
-            Log.Init(dataDirectory);
-            Log.Write("Inicio (versión {0}, proceso {1})", Application.ProductVersion, System.Diagnostics.Process.GetCurrentProcess().Id);
-            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-            Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Log.Write("ERROR: {0}", e.Exception); };
-            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
-            {
-                Log.Write("ERROR FATAL: {0}", e.ExceptionObject);
-            };
-
-            var monitors = MonitorService.GetMonitors();
-            Log.Write("Monitores detectados: {0}", monitors.Count);
-            foreach (MonitorInfo m in monitors) Log.Write("  {0}", m);
-
             if (listOnly)
             {
                 if (Native.AttachConsole(-1))
                 {
                     Console.WriteLine();
-                    foreach (MonitorInfo m in monitors) Console.WriteLine(m);
+                    foreach (MonitorInfo m in MonitorService.GetMonitors()) Console.WriteLine(m);
                 }
                 return 0;
             }
@@ -56,11 +43,22 @@ namespace DesktopPhotoBoard
             string mutexName = @"Local\DesktopPhotoBoard-" + dataDirectory.ToLowerInvariant().GetHashCode().ToString("X8");
             using (new Mutex(true, mutexName, out firstInstance))
             {
-                if (!firstInstance)
+                // Una segunda copia (por ejemplo la que lanza la tarea cada 15 min) sale sin tocar nada,
+                // ni siquiera el registro: rotarlo borraría el historial de la copia que está funcionando.
+                if (!firstInstance) return 1;
+
+                Log.Init(dataDirectory);
+                Log.Write("Inicio (versión {0}, proceso {1})", Application.ProductVersion, System.Diagnostics.Process.GetCurrentProcess().Id);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Log.Write("ERROR: {0}", e.Exception); };
+                AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
                 {
-                    Log.Write("Ya hay una instancia en ejecución.");
-                    return 1;
-                }
+                    Log.Write("ERROR FATAL: {0}", e.ExceptionObject);
+                };
+
+                var monitors = MonitorService.GetMonitors();
+                Log.Write("Monitores detectados: {0}", monitors.Count);
+                foreach (MonitorInfo m in monitors) Log.Write("  {0}", m);
 
                 try
                 {

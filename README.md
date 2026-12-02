@@ -16,7 +16,7 @@ Drag it, resize it, stack as many as you like. Your layout is saved and comes ba
 
 1. Grab the latest `DesktopPhotoBoard-vX.Y.Z.zip` from [Releases](../../releases).
 2. Unzip it into a folder of your choice and run `DesktopPhotoBoard.exe`. An icon appears in the system tray.
-3. Optional: tray icon → **Iniciar con Windows** (start with Windows).
+3. Optional: tray icon → **Iniciar con Windows** (start with Windows). It starts the app when you sign in and adds a small scheduled task that reopens it every 15 minutes if it was ever closed (if it's already running, the extra copy exits instantly). Both are per-user and need no admin rights.
 
 > **SmartScreen warning:** the executable isn't code-signed, so the first time Windows may show *"Windows protected your PC"*. Click **More info → Run anyway**. The release zip is built from this repository's source by [GitHub Actions](.github/workflows/build.yml).
 
@@ -56,7 +56,7 @@ Everything is stored in `%LOCALAPPDATA%\DesktopPhotoBoard\`:
 | `images\` | copies of your photos, so deleting the originals doesn't break the board |
 | `app.log` | diagnostic log (capped at ~1 MB) |
 
-Positions are stored as **fractions of the monitor**, so the layout survives resolution changes. Saving is atomic: a crash or power cut can't corrupt it. To uninstall, untick *Start with Windows*, exit, and delete the program folder and the data folder.
+Positions are stored as **fractions of the monitor**, so the layout survives resolution changes. Saving is atomic: a crash or power cut can't corrupt it. To uninstall, untick *Start with Windows* (this also removes the scheduled task), exit, and delete the program folder and the data folder.
 
 ## How it works
 
@@ -86,6 +86,8 @@ No SDK needed: the script uses the C# compiler that ships with Windows.
 .\build.ps1                     # → bin\DesktopPhotoBoard.exe
 .\bin\DesktopPhotoBoard.exe --list   # list detected monitors
 ```
+
+> **Developer gotcha:** if you launch the app from a terminal embedded in a packaged (MSIX) app, Windows may redirect its `%LOCALAPPDATA%` writes into that app's private package folder. The app then sees a different data folder than when Windows starts it, and its lifetime is tied to that app. Launch it from File Explorer or let *Start with Windows* run it.
 
 Command-line options: `--monitor <EDID id | name | DISPLAYn>` forces a monitor. `--data <folder>` uses another data folder, which is handy for testing. Any image paths you pass are added at startup.
 

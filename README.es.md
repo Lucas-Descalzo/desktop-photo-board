@@ -14,7 +14,7 @@ La movés, la agrandás y apilás todas las que quieras. La composición se guar
 
 1. Bajá el último `DesktopPhotoBoard-vX.Y.Z.zip` desde [Releases](../../releases).
 2. Descomprimilo en una carpeta fija y ejecutá `DesktopPhotoBoard.exe`. Aparece un icono en la bandeja del sistema.
-3. Opcional: icono → **Iniciar con Windows**.
+3. Opcional: icono → **Iniciar con Windows**. Abre la app al iniciar sesión y crea una pequeña tarea programada que la reabre cada 15 minutos por si alguna vez se cerró (si ya está abierta, la copia extra sale al instante). Todo es solo para tu usuario y no pide permisos de administrador; al desmarcarlo se borran las dos cosas.
 
 > **Aviso de SmartScreen:** el ejecutable no está firmado digitalmente. La primera vez Windows puede mostrar *"Windows protegió tu PC"*: **Más información → Ejecutar de todas formas**. El zip de cada versión lo compila [GitHub Actions](.github/workflows/build.yml) a partir del código de este repositorio.
 

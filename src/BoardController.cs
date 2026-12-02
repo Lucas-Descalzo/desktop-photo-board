@@ -63,6 +63,7 @@ namespace DesktopPhotoBoard
             pasteHook = new PasteHook(IsOnTarget, messages.PostPaste);
 
             if (initialFiles.Count > 0) AddFiles(initialFiles, MonitorCenter());
+            AutoStart.EnsureWatchdog();
             TrimMemory();
         }
 

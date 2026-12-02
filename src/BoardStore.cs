@@ -134,11 +134,18 @@ namespace DesktopPhotoBoard
         }
     }
 
-    /// <summary>Inicio automático: valor en HKCU\...\Run (solo para este usuario, sin permisos de administrador).</summary>
+    /// <summary>
+    /// Inicio automático, para este usuario y sin permisos de administrador:
+    ///  - HKCU\...\Run abre la app al iniciar sesión.
+    ///  - Una tarea programada la vuelve a abrir cada 15 minutos por si se cerró. Si ya está abierta,
+    ///    la segunda copia sale al instante (instancia única), así que el costo es despreciable.
+    /// Las dos cosas se activan y desactivan juntas desde "Iniciar con Windows".
+    /// </summary>
     internal static class AutoStart
     {
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string ValueName = "DesktopPhotoBoard";
+        private const string TaskName = "DesktopPhotoBoard";
 
         private static string Command
         {
@@ -165,6 +172,83 @@ namespace DesktopPhotoBoard
                 else key.DeleteValue(ValueName, false);
             }
             Log.Write("Inicio con Windows: {0}", enabled ? "activado" : "desactivado");
+            if (enabled) CreateWatchdog();
+            else Log.Write("Tarea de reapertura eliminada: código {0}", Schtasks("/Delete /TN \"" + TaskName + "\" /F"));
+        }
+
+        /// <summary>Al arrancar: si el inicio automático está activo pero falta la tarea (versiones anteriores), se crea.</summary>
+        public static void EnsureWatchdog()
+        {
+            if (IsEnabled && Schtasks("/Query /TN \"" + TaskName + "\"") != 0) CreateWatchdog();
+        }
+
+        private static void CreateWatchdog()
+        {
+            // Valores por defecto del Programador de tareas que acá NO sirven y se cambian:
+            // límite de ejecución de 72 h (cerraría la app a los 3 días) y no arrancar a batería.
+            string xml =
+                "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+                "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+                "  <RegistrationInfo><Description>Reabre Desktop Photo Board si se cerró. Si ya está abierto, no hace nada.</Description></RegistrationInfo>\r\n" +
+                "  <Triggers><TimeTrigger>\r\n" +
+                "    <Repetition><Interval>PT15M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>\r\n" +
+                "    <StartBoundary>" + DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss") + "</StartBoundary><Enabled>true</Enabled>\r\n" +
+                "  </TimeTrigger></Triggers>\r\n" +
+                "  <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>\r\n" +
+                "  <Settings>\r\n" +
+                "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+                "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+                "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+                "    <AllowHardTerminate>false</AllowHardTerminate>\r\n" +
+                "    <StartWhenAvailable>false</StartWhenAvailable>\r\n" +
+                "    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\r\n" +
+                "    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>\r\n" +
+                "    <AllowStartOnDemand>true</AllowStartOnDemand>\r\n" +
+                "    <Enabled>true</Enabled>\r\n" +
+                "    <Hidden>false</Hidden>\r\n" +
+                "    <RunOnlyIfIdle>false</RunOnlyIfIdle>\r\n" +
+                "    <WakeToRun>false</WakeToRun>\r\n" +
+                "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
+                "    <Priority>4</Priority>\r\n" +
+                "  </Settings>\r\n" +
+                "  <Actions Context=\"Author\"><Exec><Command>" +
+                System.Security.SecurityElement.Escape(System.Windows.Forms.Application.ExecutablePath) +
+                "</Command></Exec></Actions>\r\n" +
+                "</Task>\r\n";
+
+            string file = Path.Combine(Path.GetTempPath(), "DesktopPhotoBoard-task.xml");
+            try
+            {
+                File.WriteAllText(file, xml, Encoding.Unicode);
+                int code = Schtasks("/Create /TN \"" + TaskName + "\" /XML \"" + file + "\" /F");
+                Log.Write("Tarea de reapertura (cada 15 min): {0}", code == 0 ? "creada" : "error " + code);
+            }
+            catch (Exception ex)
+            {
+                Log.Write("No se pudo crear la tarea de reapertura: {0}", ex.Message);
+            }
+            finally
+            {
+                try { File.Delete(file); } catch (IOException) { }
+            }
+        }
+
+        private static int Schtasks(string arguments)
+        {
+            var info = new System.Diagnostics.ProcessStartInfo("schtasks.exe", arguments)
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var p = System.Diagnostics.Process.Start(info))
+            {
+                p.StandardOutput.ReadToEnd();
+                p.StandardError.ReadToEnd();
+                p.WaitForExit(15000);
+                return p.ExitCode;
+            }
         }
     }
 }
