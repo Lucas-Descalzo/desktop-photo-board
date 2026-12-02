@@ -30,7 +30,13 @@ namespace DesktopPhotoBoard
             }
 
             Log.Init(dataDirectory);
+            Log.Write("Inicio (versión {0}, proceso {1})", Application.ProductVersion, System.Diagnostics.Process.GetCurrentProcess().Id);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Log.Write("ERROR: {0}", e.Exception); };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                Log.Write("ERROR FATAL: {0}", e.ExceptionObject);
+            };
 
             var monitors = MonitorService.GetMonitors();
             Log.Write("Monitores detectados: {0}", monitors.Count);
